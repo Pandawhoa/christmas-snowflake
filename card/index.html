@@ -7,6 +7,11 @@
 <meta name="description" content="點開看看，有一張聖誕賀卡給你。">
 <meta property="og:title" content="有一張聖誕賀卡給你">
 <meta property="og:description" content="點開看看">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pandawhoa.github.io/christmas-snowflake/card/">
+<meta property="og:image" content="https://pandawhoa.github.io/christmas-snowflake/card/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#12382f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=LXGW+WenKai+TC:wght@700&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -89,10 +94,15 @@ input,textarea{width:100%;border:0;border-radius:10px;background:#fff;color:#1b2
 #vbar button{height:44px;padding:0 20px;border-radius:22px;background:rgba(255,255,255,.94);color:#1b2b28;font-size:16px}
 #hint{display:inline-block;padding:9px 16px;border-radius:20px;background:rgba(10,20,30,.72);color:#fff;font-size:16px;white-space:nowrap}
 
-dialog{border:0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:460px;margin:auto auto 0;border-radius:18px 18px 0 0;background:#fff;color:#1b2b28}
+dialog{max-height:96vh;overflow:auto;border:0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:460px;margin:auto auto 0;border-radius:18px 18px 0 0;background:#fff;color:#1b2b28}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog h2{font-size:21px;font-weight:400}
-dialog .main{margin-top:12px}
+dialog h3{font-size:18px;font-weight:400;margin-bottom:4px}
+dialog p{font-size:15px;line-height:1.55}
+.pick{display:flex;gap:16px;margin:16px 0 22px}.pick>div{flex:1;min-width:0}
+#shot{width:122px;aspect-ratio:5/9;border-radius:8px;background:#e7ecea;flex:none;-webkit-touch-callout:default}
+dialog .main{margin-top:12px}.main:disabled{opacity:.55}
+.row{display:flex;gap:8px;margin-top:12px}.row button{flex:1;height:48px;border-radius:10px;font-size:16px;white-space:nowrap}
 .line{background:#06a043;color:#fff}.other{background:#e7ecea;color:#1b2b28}
 #url{margin-top:14px;font-size:14px;background:#eef2f0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -112,10 +122,13 @@ dialog .main{margin-top:12px}
 </main>
 <section id="view" hidden><div class="card" id="full"></div><div id="vbar"><span id="hint">點點看聖誕樹</span><button id="vbtn"></button></div></section>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt">賀卡做好了</h2>
-  <button class="main line" id="line">傳到 LINE</button>
-  <button class="main other" id="share">用其他方式分享</button>
-  <button class="main other" id="copy">複製連結</button>
-  <input id="url" readonly aria-label="賀卡連結">
+  <div class="pick"><img id="shot" alt="賀卡圖片"><div>
+    <h3>傳圖片</h3><p>對方在聊天室直接看到卡片，不用點連結。</p>
+    <button class="main" id="pic" disabled>圖片準備中</button>
+    <p class="note" id="ptip"></p></div></div>
+  <h3>傳會動的卡片</h3><p>對方點開連結，會下雪，也能點亮聖誕樹。</p>
+  <div class="row"><button class="line" id="line">傳到 LINE</button><button class="other" id="copy">複製連結</button><button class="other" id="share">其他</button></div>
+  <input id="url" readonly aria-label="賀卡連結" hidden>
   <p class="note">訊息就寫在連結裡，拿到連結的人都看得到。</p>
   <button class="plain" id="close">回去修改</button>
 </dialog>
@@ -249,12 +262,38 @@ function view(d,own){page(d.id);$('make').hidden=true;$('view').hidden=false;$('
 function maker(){if($('full')._stop)$('full')._stop();$('full').textContent='';$('view').hidden=true;$('make').hidden=false;document.title='做一張聖誕賀卡';refresh();scrollTo(0,0)}
 $('peek').onclick=()=>view(state(),true);
 const link=()=>location.href.split('#')[0]+'#'+enc(state());
-const say=()=>{const t=$('to').value.trim();return (t?t+'，':'')+'有一張聖誕賀卡給你'};
-$('send').onclick=()=>{$('url').value=link();$('copy').textContent='複製連結';$('share').hidden=!navigator.share;const d=$('dlg');d.showModal?d.showModal():d.setAttribute('open','')};
+const say=()=>{const d=state();return (d.to?d.to+'，':'')+(d.from?d.from+'做了一張聖誕賀卡給你':'有一張聖誕賀卡給你')};
+/* 把卡片畫成圖片（樹燈點亮） */
+function lines(x,t,max){const tok=t.match(/[\x21-\x7e]+|\s|[^\x21-\x7e\s]/gu)||[],fit=w=>{const o=[];let l='';const put=k=>{if(l&&x.measureText(l+k).width>w&&!/^[，。、！？；：」』）…～,.!?]/.test(k)){o.push(l.trim());l=''}
+   if(x.measureText(k).width>w&&[...k].length>1){for(const q of k)put(q)}else l+=k};tok.forEach(put);if(l.trim())o.push(l.trim());return o};
+ const n=fit(max).length;let w=max;while(n>1&&w>max*.5&&fit(w-12).length==n)w-=12;return fit(w)}
+async function picture(d){const m=d.id/8|0,p=PAL[d.id>>1],v=k=>p[K.indexOf(k)],W=1080,H=1944,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');if('lang' in x)x.lang='zh-Hant-TW';
+ const css=`.halo{opacity:.45}.bigglow{opacity:.5}.star{fill:#ffe48a}.bulb{fill:var(--c)}${m==1?`.ink{stroke:${v('ink')};stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}`:''}.smoke{opacity:.6}.smoke:nth-of-type(2){opacity:.4;transform:translate(9px,-30px)}.smoke:nth-of-type(3){opacity:.22;transform:translate(20px,-64px)}`;
+ const svg=art(d.id).replace('<svg ',`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" `).replace('<defs>',`<style>${css}</style><defs>`).replace(/var\(--(\w+)\)/g,(a,k)=>K.includes(k)?v(k):a);
+ const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await im.decode();x.drawImage(im,0,0,W,H);
+ if(SCENE[d.id]!='fire'){x.fillStyle='#fff';for(let i=0;i<90;i++){const a=(i*.618034+.13)%1,b=(i*.754878+.07)%1,z=(i*.37)%1;x.globalAlpha=(.55+.4*z)*(b>.05&&b<.48&&a>.08&&a<.92?.22:1);x.beginPath();x.arc(a*W,b*H,4+8*z,0,6.3);x.fill()}x.globalAlpha=1}
+ const zh=m==1?'Huninn,"PingFang TC","Noto Sans TC",sans-serif':'"LXGW WenKai TC","PingFang TC","Noto Sans TC",sans-serif',F=(z,b)=>`${m==1&&!b?400:700} ${z}px ${zh}`,ef=['Warm','Funny','Dream'][m],es=[176,136,198][m],el=[178,142,190][m];
+ await Promise.race([Promise.all([document.fonts.load(`${es}px ${ef}`,'Merry Christmas'),document.fonts.load(F(56),d.to+d.from+d.msg+'給')]).catch(()=>{}),new Promise(f=>setTimeout(f,4000))]);
+ const R=[];if(d.to)R.push(['給 '+d.to,F(60),84],['',F(60),[26,4,0][m]]);R.push(['Merry',`400 ${es}px ${ef}`,el,1],['Christmas',`400 ${es}px ${ef}`,el,1]);
+ if(d.msg){x.font=F(57);lines(x,d.msg,900).forEach((l,i)=>R.push([l,F(57),(i?88:118)]))}if(d.from)R.push([d.from,F(51),108]);
+ let y=520-R.reduce((q,l)=>q+l[2],0)/2;x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+ for(const[t,f,h,big]of R){y+=h/2;const cy=f.includes(ef)?y:y+(h-84)/2;x.save();x.font=f;x.translate(W/2,cy);x.fillStyle=v('text');
+  if(big&&m==1){x.rotate(-4*Math.PI/180);x.strokeStyle=v('ink');x.lineWidth=24;x.strokeText(t,0,0);x.fillStyle=v('light')}
+  if(big&&m==2){x.shadowColor=v('light');x.shadowBlur=50}
+  x.fillText(t,0,0,1000);x.restore();y+=h/2}
+ return cv}
+let file=null,job=0;const inline=/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+async function prep(){const n=++job,b=$('pic');file=null;b.disabled=true;b.textContent='圖片準備中';$('shot').removeAttribute('src');$('ptip').textContent='';
+ try{const cv=await picture(state());if(n!=job)return;$('shot').src=cv.toDataURL('image/jpeg',.9);const bl=await new Promise(f=>cv.toBlob(f,'image/jpeg',.9));if(n!=job)return;
+  file=new File([bl],'christmas-card.jpg',{type:'image/jpeg'});const can=navigator.canShare&&navigator.canShare({files:[file]});b.dataset.can=can?1:'';b.textContent=can?'分享圖片':'儲存圖片';b.hidden=!can&&inline;b.disabled=false;
+  $('ptip').textContent=can?'也可以長按左邊的圖片儲存。':'長按左邊的圖片就能儲存，再傳給對方。'}
+ catch(e){if(n==job){b.textContent='圖片做不出來';$('ptip').textContent='請改用下面的連結。'}}}
+$('pic').onclick=()=>{if(!file)return;if($('pic').dataset.can)navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}};
+$('send').onclick=()=>{$('url').value=link();$('url').hidden=true;$('copy').textContent='複製連結';prep();$('share').hidden=!navigator.share;const d=$('dlg');d.showModal?d.showModal():d.setAttribute('open','')};
 $('close').onclick=()=>{const d=$('dlg');d.close?d.close():d.removeAttribute('open')};
 $('line').onclick=()=>{location.href='https://line.me/R/share?text='+encodeURIComponent(say()+'\n'+link())};
 $('share').onclick=()=>navigator.share({text:say(),url:link()}).catch(()=>{});
-$('copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(link());ok=true}catch(e){const u=$('url');u.focus();u.select();u.setSelectionRange(0,9999);try{ok=document.execCommand('copy')}catch(_){}}$('copy').textContent=ok?'已複製連結':'請長按下方連結複製'};
+$('copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(link());ok=true}catch(e){const u=$('url');u.hidden=false;u.focus();u.select();u.setSelectionRange(0,9999);try{ok=document.execCommand('copy')}catch(_){}}$('copy').textContent=ok?'已複製':'請長按下方'};
 addEventListener('keydown',()=>document.body.classList.add('kb'));addEventListener('pointerdown',()=>document.body.classList.remove('kb'));
 const route=()=>{const d=dec(location.hash.slice(1));if($('dlg').open)$('dlg').close();d?view(d,false):maker()};
 addEventListener('hashchange',route);route();
